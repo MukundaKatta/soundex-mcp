@@ -33,9 +33,18 @@ export function soundex(input: string): string {
   let code = word[0].toUpperCase();
   let prev = SOUNDEX_MAP[word[0]] ?? '';
   for (let i = 1; i < word.length && code.length < 4; i++) {
-    const c = SOUNDEX_MAP[word[i]];
-    if (c && c !== prev) code += c;
-    prev = c ?? '';
+    const ch = word[i];
+    const c = SOUNDEX_MAP[ch];
+    if (c) {
+      if (c !== prev) code += c;
+      prev = c;
+    } else if (ch !== 'h' && ch !== 'w') {
+      // Vowels (and Y) reset the previous code so a repeated digit after a
+      // vowel is coded twice. H and W are transparent separators: they do
+      // NOT reset, so two same-coded consonants split by H/W collapse to one
+      // (e.g. Ashcraft -> A261, not A226).
+      prev = '';
+    }
   }
   return (code + '000').slice(0, 4);
 }
@@ -47,11 +56,13 @@ export function soundex(input: string): string {
 export function metaphone(input: string): string {
   const w = input.toUpperCase().replace(/[^A-Z]/g, '');
   if (!w) return '';
-  // Skip silent initial pairs.
+  // Skip silent initial letters.
   let i = 0;
   if (w.length >= 2) {
     const head = w.slice(0, 2);
     if (['AE', 'GN', 'KN', 'PN', 'WR'].includes(head)) i = 1;
+    // Initial "WH" behaves like "W": the H is silent (e.g. "Wheel" -> "wl").
+    else if (head === 'WH') return metaphoneInner('W' + w.slice(2));
   }
   if (w[0] === 'X') {
     return 's' + metaphoneInner(w.slice(1));
@@ -84,8 +95,12 @@ function metaphoneInner(w: string): string {
         i++;
         break;
       case 'C':
-        if (next === 'H') {
-          out += 'x';
+        if (prev === 'S' && 'IEY'.includes(next)) {
+          // "SCI/SCE/SCY": the C is silent, the preceding S already encodes it.
+          i++;
+        } else if (next === 'H') {
+          // "SCH" is a hard "SK"; otherwise "CH" -> "X".
+          out += prev === 'S' ? 'k' : 'x';
           i += 2;
         } else if (next === 'I' && w[i + 2] === 'A') {
           out += 'x';

@@ -16,6 +16,14 @@ test('soundex canonical vectors', () => {
   assert.equal(soundex('Tymczak'), 'T522');
 });
 
+test('soundex collapses same-coded consonants split by H/W', () => {
+  // American Soundex: letters with the same code separated by H or W are
+  // coded once. "Ashcraft" -> A261 (S and C both code to 2, split by H).
+  assert.equal(soundex('Ashcraft'), 'A261');
+  // Adjacent same-coded letters still collapse normally (P and F both -> 1).
+  assert.equal(soundex('Pfister'), 'P236');
+});
+
 test('soundex pads to 4 chars', () => {
   assert.equal(soundex('Lee'), 'L000');
 });
@@ -48,4 +56,15 @@ test('similar names share metaphone prefix', () => {
   const b = metaphone('Smyth');
   // First three chars should match.
   assert.equal(a.slice(0, 3), b.slice(0, 3));
+});
+
+test('metaphone handles SCH and SC clusters', () => {
+  // "SCH" is a hard "SK"; "SC" before a front vowel drops the silent C.
+  assert.equal(metaphone('School'), 'skl');
+  assert.equal(metaphone('Science'), 'sns');
+});
+
+test('metaphone treats initial WH as W', () => {
+  // The H in an initial "WH" is silent: "Wheel" -> "wl".
+  assert.equal(metaphone('Wheel'), 'wl');
 });
